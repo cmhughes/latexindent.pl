@@ -29,6 +29,11 @@ our @EXPORT_OK = qw/one_sentence_per_line mlb_one_sentence_per_line_indent one_s
 our $sentenceCounter;
 our @sentenceStorage;
 
+sub _inline_item_prefix {
+    my ($item) = @_;
+    return qr/(?:$item)(?:\h*\[[^\]\r\n]*\]\h*|\h+)/n;
+}
+
 sub one_sentence_per_line {
     my $self = shift;
 
@@ -103,6 +108,11 @@ sub one_sentence_per_line {
     else {
         $sentencesFollow = ( $sentencesFollow eq '' ? q() : qr/(?:$sentencesFollow)(?:\h*\R?)/sx );
     }
+
+    my $itemRegEx = ${ ${ $mainSetting{fineTuning} }{items} }{itemRegEx};
+    my $itemPrefix = _inline_item_prefix($itemRegEx);
+    my $wrapSentences = ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{textWrapSentences}
+        && ${ $mainSetting{modifyLineBreaks}{textWrapOptions} }{columns} != 0;
 
     $logger->trace("Sentences follow regexp:") if $is_tt_switch_active;
     $logger->trace($sentencesFollow)           if $is_tt_switch_active;
@@ -211,42 +221,35 @@ sub one_sentence_per_line {
         $notWithinSentence .= "|" . qr/(?:\R?\\par(?![a-zA-Z]))/s;
     }
 
-    my $sentenceRegEx = qr/
-                        ((?:$sentencesFollow))
-                            (\h*)
-                            (?!$notWithinSentence) 
-                            ((?:$sentencesBeginWith).*?)
-                            ($sentencesEndWith)
-                            (\h*)?                        # possibly followed by horizontal space
-                            (\R)?                         # possibly followed by a line break 
-                            ($trailingCommentRegExp)?     # possibly followed by trailing comments
-                        /sx;
-
+    my $sentencesDoNOTcontain;
+    my $sentenceContent = qr/.*?/s;
     if ( ref ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain} eq 'HASH'
         and defined ${ ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain} }{other} )
     {
-        my $sentencesDoNOTcontain
+        $sentencesDoNOTcontain
             = qr/${${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain}}{other}/n;
-
-        $sentenceRegEx = qr/
-                        ((?:$sentencesFollow))
-                            (\h*)
-                            (?!$notWithinSentence) 
-                            (
-                               (?:$sentencesBeginWith)
-                               (?:
-                                  (?!
-                                    $sentencesDoNOTcontain 
-                                  ).
-                               )
-                               *?
-                            )
-                            ($sentencesEndWith)
-                            (\h*)?                        # possibly followed by horizontal space
-                            (\R)?                         # possibly followed by a line break 
-                            ($trailingCommentRegExp)?     # possibly followed by trailing comments
-                        /sx;
+        $sentenceContent = qr/(?:(?!$sentencesDoNOTcontain).)*?/s;
     }
+
+    my $sentenceSpace = qr/(\h*)(?!$notWithinSentence)/;
+    my $sentenceStart = qr/($sentencesFollow)$sentenceSpace((?:$sentencesBeginWith)$sentenceContent)/;
+    if ($wrapSentences) {
+        # The opening sentence of an item ends before the next item or environment boundary.
+        my $itemBoundary = qr/(?:$itemRegEx|\\(?:begin|end)\h*\{)/n;
+        $itemBoundary = qr/(?:$itemBoundary|$sentencesDoNOTcontain)/ if defined $sentencesDoNOTcontain;
+        my $itemContent = qr/(?:(?!$itemBoundary).)*?/s;
+        my $itemStart = qr/(^\h*$itemPrefix)$sentenceSpace((?:$sentencesBeginWith)$itemContent)/m;
+        # Keep the capture groups in the same slots for both alternatives.
+        $sentenceStart = qr/(?|$sentenceStart|$itemStart)/;
+    }
+
+    my $sentenceRegEx = qr/
+                            $sentenceStart
+                            ($sentencesEndWith)
+                            (\h*)?                       # possibly followed by horizontal space
+                            (\R)?                        # possibly followed by a line break
+                            ($trailingCommentRegExp)?    # possibly followed by trailing comments
+                        /sx;
 
     # ------------------------------------------
     # one sentence per line routine (finally)
@@ -335,13 +338,16 @@ sub one_sentence_per_line {
     ${$self}{body} =~ s/($trailingCommentRegExp)\h($trailingCommentRegExp)/$1$2/sg
         unless ${ ${ $mainSetting{modifyLineBreaks}{textWrapOptions} }{comments} }{wrap};
 
-    #
-    # before:
-    #   \item LTXIN-TK-SENTENCE-117-END
-    # after
-    #   \item
-    #   LTXIN-TK-SENTENCE-117-END
-    ${$self}{body} =~ s/(\S)\h*($tokens{sentence}\d+$tokens{endOfToken})/$1\n$2/sg;
+    # Keep the first sentence on the item's line so the item prefix counts
+    # toward the available space. Other sentence tokens still start new lines.
+    my $sentenceToken = qr/$tokens{sentence}\d+$tokens{endOfToken}/;
+    if ($wrapSentences) {
+        ${$self}{body} =~ s/(^\h*$itemPrefix)($sentenceToken)|(\S)\h*($sentenceToken)/
+            defined($1) ? $1.$2 : "$3\n$4"/mgse;
+    }
+    else {
+        ${$self}{body} =~ s/(\S)\h*($sentenceToken)/$1\n$2/sg;
+    }
 
     #
     # before:
@@ -375,8 +381,18 @@ sub one_sentence_per_line {
                 modifyLineBreaksYamlName => "sentence",
                 BeginStartsOnOwnLine     => 1,
             );
+            my $inlineItem = ${$sentence}{follows} =~ m/^\h*$itemPrefix$/;
+            # Measure the item prefix even when wrapping precedes indentation.
+            local ${ $mainSetting{modifyLineBreaks}{textWrapOptions} }{when} = 'after' if $inlineItem;
             $sentenceObj->text_wrap;
             $sentenceStorageValue = ${$sentenceObj}{body};
+            # The item will receive its indentation during code block processing.
+            $sentenceStorageValue =~ s/^\h+//mg if $inlineItem;
+        }
+
+        if ( $wrapSentences
+            and ${$self}{body} =~ s/^(\h*$itemPrefix)$sentenceStorageID\h*\R?/$1$sentenceStorageValue\n/m ) {
+            next;
         }
 
         # sentence at the very END
@@ -405,6 +421,9 @@ sub mlb_one_sentence_per_line_indent {
 
     $logger->trace("*one sentence per line: sentence INDENTATION active, finding code blocks");
 
+    my $itemRegEx = ${ ${ $mainSetting{fineTuning} }{items} }{itemRegEx};
+    my $itemPrefix = _inline_item_prefix($itemRegEx);
+
     # loop back through the sentenceStorage and replace with the sentence, adjusting line breaks
     # before and after appropriately
     foreach my $sentenceObj ( @{ ${$self}{children} } ) {
@@ -414,10 +433,11 @@ sub mlb_one_sentence_per_line_indent {
 
         ${$sentenceObj}{follows} =~ s/(.*?\R)//s;
 
-        ${$self}{body} =~ m/^(\h*)$sentenceStorageID/m;
-        my $surroundingIndentation = ( $1 ? $1 : q() );
+        my $sentenceStart = qr/^(\h*)($itemPrefix)?$sentenceStorageID/m;
+        my ( $surroundingIndentation, $item ) = ${$self}{body} =~ $sentenceStart;
+        $surroundingIndentation //= q();
 
-        ${$sentenceObj}{follows} = $surroundingIndentation;
+        ${$sentenceObj}{follows} = $surroundingIndentation . ( $item // q() );
 
         # option to text wrap (and option to indent) sentences
         if ( ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{textWrapSentences} ) {
@@ -466,9 +486,10 @@ sub mlb_one_sentence_per_line_indent {
         }
 
         $sentenceStorageValue = ${$sentenceObj}{body};
+        $sentenceStorageValue =~ s/^\h+// if defined $item;
 
         # indented sentences
-        ${$self}{body} =~ s/^(\h*)$sentenceStorageID/$1$sentenceStorageValue/m;
+        ${$self}{body} =~ s{$sentenceStart}{$1 . ( $2 // q() ) . $sentenceStorageValue}e;
 
     }
 }

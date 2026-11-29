@@ -37,6 +37,13 @@ latexindent.pl -s other-punctuation -m -o=+mod3 -l=manipulateSentences,sentences
 # every escaped colon in a -y value is unescaped
 latexindent.pl -s other-punctuation -m -o=+mod4 -l=manipulateSentences,sentences-start-with-lower-case -y='modifyLineBreaks:oneSentencePerLine:sentencesEndWith:other:(?\:\;)|(?\:\:)'
 
+# wrap the first sentence after a list item, including a custom label
+latexindent.pl -s -m -l=issue-521 issue-521 -o=+-mod1
+
+# Keep the next item and list boundary separate from an unpunctuated item.
+latexindent.pl -s -m -l=issue-521 issue-521-boundaries -y='modifyLineBreaks:textWrapOptions:columns:45' -o=+-after
+latexindent.pl -s -m -l=issue-521 issue-521-boundaries -y='modifyLineBreaks:textWrapOptions:columns:45;when:before' -o=+-before
+
 # sentences across blank lines, note the difference between the following two
 latexindent.pl -s sentences-across-blank-lines -m -o=+mod0 -l=manipulateSentences,issue-419b 
 latexindent.pl -s sentences-across-blank-lines -m -o=+mod1 -l=manipulateSentences -y="modifyLineBreaks:preserveBlankLines:0"
