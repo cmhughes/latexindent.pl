@@ -212,7 +212,7 @@ sub file_extension_check {
     }
     else {
         binmode( STDIN, ':raw:encoding(UTF-8)' ) if $textMode;
-        push( @lines, $_ ) while (<>);
+        push( @lines, $_ ) while (<STDIN>);
     }
 
     if ($textMode) {
