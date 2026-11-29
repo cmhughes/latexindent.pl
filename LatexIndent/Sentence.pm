@@ -30,7 +30,7 @@ our $sentenceCounter;
 our @sentenceStorage;
 
 sub _inline_item_prefix {
-    my $item = ${ ${ $mainSetting{fineTuning} }{items} }{itemRegEx};
+    my ($item) = @_;
     return qr/(?:$item)(?:\h*\[[^\]\r\n]*\]\h*|\h+)/n;
 }
 
@@ -86,7 +86,7 @@ sub one_sentence_per_line {
                 $sentencesFollowEachPart = qr/$trailingCommentRegExp\h*\R/s;
             }
             elsif ( $sentencesFollowEachPart eq "other" ) {
-                $sentencesFollowEachPart = qr/$yesNo/;
+                $sentencesFollowEachPart = qr/$yesNo/n;
             }
             $sentencesFollow .= ( $sentencesFollow eq '' ? q() : "|" ) . qr/$sentencesFollowEachPart/sx;
         }
@@ -109,12 +109,10 @@ sub one_sentence_per_line {
         $sentencesFollow = ( $sentencesFollow eq '' ? q() : qr/(?:$sentencesFollow)(?:\h*\R?)/sx );
     }
 
-    my $itemPrefix = _inline_item_prefix();
+    my $itemRegEx = ${ ${ $mainSetting{fineTuning} }{items} }{itemRegEx};
+    my $itemPrefix = _inline_item_prefix($itemRegEx);
     my $wrapSentences = ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{textWrapSentences}
         && ${ $mainSetting{modifyLineBreaks}{textWrapOptions} }{columns} != 0;
-    if ($wrapSentences) {
-        $sentencesFollow = qr/(?:$sentencesFollow|^\h*$itemPrefix)/m;
-    }
 
     $logger->trace("Sentences follow regexp:") if $is_tt_switch_active;
     $logger->trace($sentencesFollow)           if $is_tt_switch_active;
@@ -143,7 +141,7 @@ sub one_sentence_per_line {
                 $logger->trace(
                     "sentence BEGINS with other $yesNo (reg exp) (see oneSentencePerLine:sentencesBeginWith:other)")
                     if $is_t_switch_active;
-                $sentencesBeginWithEachPart = qr/$yesNo/;
+                $sentencesBeginWithEachPart = qr/$yesNo/n;
             }
             $sentencesBeginWith .= ( $sentencesBeginWith eq "" ? q() : "|" ) . $sentencesBeginWithEachPart;
         }
@@ -188,7 +186,7 @@ sub one_sentence_per_line {
                 $logger->trace(
                     "sentence ENDS with other $yesNo (reg exp) (see oneSentencePerLine:sentencesEndWith:other)")
                     if $is_t_switch_active;
-                $sentencesEndWithEachPart = qr/$yesNo/;
+                $sentencesEndWithEachPart = qr/$yesNo/n;
             }
             $sentencesEndWith .= ( $sentencesEndWith eq "" ? q() : "|" ) . $sentencesEndWithEachPart;
         }
@@ -223,42 +221,35 @@ sub one_sentence_per_line {
         $notWithinSentence .= "|" . qr/(?:\R?\\par(?![a-zA-Z]))/s;
     }
 
-    my $sentenceRegEx = qr/
-                        ((?:$sentencesFollow))
-                            (\h*)
-                            (?!$notWithinSentence) 
-                            ((?:$sentencesBeginWith).*?)
-                            ($sentencesEndWith)
-                            (\h*)?                        # possibly followed by horizontal space
-                            (\R)?                         # possibly followed by a line break 
-                            ($trailingCommentRegExp)?     # possibly followed by trailing comments
-                        /sx;
-
+    my $sentencesDoNOTcontain;
+    my $sentenceContent = qr/.*?/s;
     if ( ref ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain} eq 'HASH'
         and defined ${ ${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain} }{other} )
     {
-        my $sentencesDoNOTcontain
-            = qr/${${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain}}{other}/;
-
-        $sentenceRegEx = qr/
-                        ((?:$sentencesFollow))
-                            (\h*)
-                            (?!$notWithinSentence) 
-                            (
-                               (?:$sentencesBeginWith)
-                               (?:
-                                  (?!
-                                    $sentencesDoNOTcontain 
-                                  ).
-                               )
-                               *?
-                            )
-                            ($sentencesEndWith)
-                            (\h*)?                        # possibly followed by horizontal space
-                            (\R)?                         # possibly followed by a line break 
-                            ($trailingCommentRegExp)?     # possibly followed by trailing comments
-                        /sx;
+        $sentencesDoNOTcontain
+            = qr/${${ $mainSetting{modifyLineBreaks}{oneSentencePerLine} }{sentencesDoNOTcontain}}{other}/n;
+        $sentenceContent = qr/(?:(?!$sentencesDoNOTcontain).)*?/s;
     }
+
+    my $sentenceSpace = qr/(\h*)(?!$notWithinSentence)/;
+    my $sentenceStart = qr/($sentencesFollow)$sentenceSpace((?:$sentencesBeginWith)$sentenceContent)/;
+    if ($wrapSentences) {
+        # The opening sentence of an item ends before the next item or environment boundary.
+        my $itemBoundary = qr/(?:$itemRegEx|\\(?:begin|end)\h*\{)/n;
+        $itemBoundary = qr/(?:$itemBoundary|$sentencesDoNOTcontain)/ if defined $sentencesDoNOTcontain;
+        my $itemContent = qr/(?:(?!$itemBoundary).)*?/s;
+        my $itemStart = qr/(^\h*$itemPrefix)$sentenceSpace((?:$sentencesBeginWith)$itemContent)/m;
+        # Keep the capture groups in the same slots for both alternatives.
+        $sentenceStart = qr/(?|$sentenceStart|$itemStart)/;
+    }
+
+    my $sentenceRegEx = qr/
+                            $sentenceStart
+                            ($sentencesEndWith)
+                            (\h*)?                       # possibly followed by horizontal space
+                            (\R)?                        # possibly followed by a line break
+                            ($trailingCommentRegExp)?    # possibly followed by trailing comments
+                        /sx;
 
     # ------------------------------------------
     # one sentence per line routine (finally)
@@ -430,7 +421,8 @@ sub mlb_one_sentence_per_line_indent {
 
     $logger->trace("*one sentence per line: sentence INDENTATION active, finding code blocks");
 
-    my $itemPrefix = _inline_item_prefix();
+    my $itemRegEx = ${ ${ $mainSetting{fineTuning} }{items} }{itemRegEx};
+    my $itemPrefix = _inline_item_prefix($itemRegEx);
 
     # loop back through the sentenceStorage and replace with the sentence, adjusting line breaks
     # before and after appropriately

@@ -88,6 +88,7 @@ sub _construct_code_blocks_regex {
         (?<ENVBEGIN>                                  # 
            \\begin\{(?<ENVNAME>$environmentName)\}    # \begin{<ENVNAME>}
         )                                             # 
+        (?=.*?\\end\{\g{ENVNAME}\})                   # fail fast if no \end{<ENVNAME>} follows
         (?<ENVARGS>                                   # *possible* arguments
           $allArgumentRegEx*                          # 
           $mSwitchOnlyTrailingNoCapture
@@ -937,6 +938,8 @@ sub _find_all_code_blocks {
              # get the name of special
              if (not defined $specialLookUpName{$lookupBegin}){
                 foreach ( @{ $mainSetting{specialBeginEnd} } ) {
+                   next if !${$_}{lookForThis};
+                   next if ${$_}{lookForThis} eq 'verbatim';
                    if($lookupBegin =~m^${$_}{begin}^s){
                      $specialLookUpName{$lookupBegin} = ${$_}{name};
                      last;

@@ -7,6 +7,11 @@ latexindent.pl -s -r test1.tex -l=replace1.yaml -o=+-mod1
 latexindent.pl -s -r test1.tex -l=replace2.yaml -o=+-mod2
 latexindent.pl -s -rr test1.tex -l=replace1.yaml -o=+-rr-mod1
 latexindent.pl -s -onlyreplacement test1.tex -l=replace1.yaml -o=+-rr-mod1
+
+# -rr with -wd overwrites the file when the replacements change it
+cp test1.tex test1-rr-wd.tex
+latexindent.pl -s -rr -wd test1-rr-wd.tex -l=replace1.yaml -y 'onlyOneBackUp:1'
+
 latexindent.pl -s -r test1.tex -l=replace3.yaml -o=+-mod3
 
 latexindent.pl -s -r test2.tex -l=replace4.yaml -o=+-mod4
@@ -52,6 +57,11 @@ latexindent.pl -s -rv test10.tex -l=replace14.yaml -o=+-rv-mod14
 
 latexindent.pl -s -r test12.tex -l=replace19.yaml,../specials/special-verb1.yaml -o=+-mod19
 latexindent.pl -s -rv test12.tex -l=replace19.yaml,../specials/special-verb1.yaml -o=+-rv-mod19
+
+# a replacement that destroys a verbatim placeholder gives a warning, and must not hang
+# (perl -e 'alarm 60; exec @ARGV' stops the command after 60 seconds, like timeout 60)
+perl -e 'alarm 60; exec @ARGV' latexindent.pl -s -rv verbatim-placeholder.tex -l=verbatim-placeholder.yaml -o=+-mod1
+egrep 'not found in body' indent.log > verbatim-placeholder.txt
 
 # strip preamble
 latexindent.pl -s -r test11.tex -l=replace18.yaml -o=+-mod18
