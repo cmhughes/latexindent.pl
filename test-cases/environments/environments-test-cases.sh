@@ -100,6 +100,8 @@ latexindent.pl -s environments-nested-fourth -o=+-max-indentation4 -l=max-indent
 latexindent.pl -s environments-nested-fourth -o=+-max-indentation5 -l=max-indentation5
 latexindent.pl -s environments-nested-fourth -o=+-max-indentation-mod1 -l=max-indentation1,env-mod-lines1 -m 
 latexindent.pl -s environments-verbatim-harder -o=+-max-ind1 -l=max-indentation1
+# maximum indentation expands leading tabs only, not tabs within the line
+latexindent.pl -s max-indentation-tabs -o=+-mod1 -l=max-indentation1
 
 # empty body environment
 latexindent.pl -s env-no-body -o +-mod1 -l=env-mod1 -m
@@ -129,6 +131,13 @@ latexindent.pl -s -y='modifyLineBreaks:environments: myenv:EndStartsOnOwnLine:3;
 latexindent.pl -s issue-256 -o +-mod1
 latexindent.pl -s -y="dos2unixlinebreaks:1" issue-256 -o +-mod2
 
+# issue 662: in text mode, as on Windows (emulated here with PERLIO=:unix:crlf),
+# LF input is written with LF line breaks and CRLF input with CRLF line breaks;
+# dos2unixlinebreaks gives LF line breaks
+PERLIO=:unix:crlf latexindent.pl -s issue-662-lf -o=+-mod1
+PERLIO=:unix:crlf latexindent.pl -s issue-662-crlf -o=+-mod1
+PERLIO=:unix:crlf latexindent.pl -s -y="dos2unixlinebreaks:1" issue-662-crlf -o=+-mod2
+
 # CRLF line breaks: no trailing indentation before \r\n, as for \n
 latexindent.pl -s crlf-trailing-indent -o=+-mod1
 
@@ -146,6 +155,9 @@ latexindent.pl -s -l issue-508a -m issue-508 -o=+-mod2
 latexindent.pl -s -l issue-508b -m issue-508 -o=+-mod3
 latexindent.pl -s -l issue-508c -r issue-508 -o=+-mod4
 latexindent.pl -s -l issue-508d -m issue-508 -o=+-mod5
+
+# unmatched \begin statements should not take exponential time
+latexindent.pl -s unmatched-begin -o=+-mod1
 
 set +x 
 wrapuptasks

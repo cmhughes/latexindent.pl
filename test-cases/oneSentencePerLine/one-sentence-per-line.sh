@@ -34,6 +34,9 @@ latexindent.pl -s other-punctuation -m -o=+mod1 -l=manipulateSentences,sentences
 latexindent.pl -s other-punctuation -m -o=+mod2 -l=manipulateSentences,sentences-start-with-lower-case -y="modifyLineBreaks:oneSentencePerLine:sentencesEndWith:other:\;|\:"
 latexindent.pl -s other-punctuation -m -o=+mod3 -l=manipulateSentences,sentences-start-with-lower-case -y='modifyLineBreaks:oneSentencePerLine:sentencesEndWith:other:\;|\:|\"'
 
+# every escaped colon in a -y value is unescaped
+latexindent.pl -s other-punctuation -m -o=+mod4 -l=manipulateSentences,sentences-start-with-lower-case -y='modifyLineBreaks:oneSentencePerLine:sentencesEndWith:other:(?\:\;)|(?\:\:)'
+
 # sentences across blank lines, note the difference between the following two
 latexindent.pl -s sentences-across-blank-lines -m -o=+mod0 -l=manipulateSentences,issue-419b 
 latexindent.pl -s sentences-across-blank-lines -m -o=+mod1 -l=manipulateSentences -y="modifyLineBreaks:preserveBlankLines:0"
@@ -180,5 +183,8 @@ latexindent.pl -s -l issue-622.yaml -m -r issue-622-mod1 -o=issue-622-mod3
 latexindent.pl -s -l issue-645  issue-645  -o=+-mod1
 latexindent.pl -s -l issue-645a issue-645 -o=+-mod2
 latexindent.pl -s -l issue-645b issue-645 -o=+-mod3
+
+# capture groups in a user sentencesEndWith pattern
+latexindent.pl -s -m -l sentence-capture-group sentence-capture-group -o=+-mod1
 set +x 
 wrapuptasks

@@ -290,11 +290,23 @@ latexindent.pl -s -l issue-556 -m issue-556 -o=+-mod1
 latexindent.pl -s -l issue-556a -m -r issue-556 -o=+-mod2
 
 latexindent.pl -s -l issue-562 -m issue-562 -o=+-mod1
+
+# capture groups in user blocksEndBefore and blocksFollow patterns
+latexindent.pl -s -m -l tw-capture-group1 tw-capture-group -o=+-mod1
+latexindent.pl -s -m -l tw-capture-group2 tw-capture-group -o=+-mod2
+
 latexindent.pl -s -l issue-608.yaml -m issue-608.tex -o=+-mod1
 latexindent.pl -s -r -l issue-608a.yaml -m issue-608.tex -o=+-mod2
 latexindent.pl -s -l sec-intro -m sec-intro -o=+-mod1
 
+# when:after, a trailing comment without leading space joins the next line without its indentation
+latexindent.pl -s -m -y 'modifyLineBreaks:textWrapOptions:columns:80;when:after' tw-after-percent -o=+-mod1
+
 latexindent.pl -s -l issue-659.yaml issue-659.tex -o=+-mod1
+
+# trailing comments moved before a comment on its own line keep the space from the line break
+latexindent.pl -s -m -y 'modifyLineBreaks:textWrapOptions:columns:80' tw-comment-line -o=+-mod1
+latexindent.pl -s -m -y 'modifyLineBreaks:textWrapOptions:columns:80;blocksFollow:commentOnPreviousLine:0' tw-comment-line -o=+-mod2
 
 set +x 
 wrapuptasks

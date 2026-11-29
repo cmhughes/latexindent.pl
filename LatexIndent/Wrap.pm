@@ -103,7 +103,7 @@ sub text_wrap {
                 }
             }
             elsif ( $blocksFollowEachPart eq "other" ) {
-                $blocksFollowEachPart = qr/$yesNo/x;
+                $blocksFollowEachPart = qr/$yesNo/xn;
             }
             $blocksFollow .= ( $blocksFollow eq '' ? q() : "|" ) . qr/$blocksFollowEachPart/s;
         }
@@ -162,7 +162,7 @@ sub text_wrap {
                 $logger->trace(
                     "textWrap Blocks BEGINS with other $yesNo (reg exp) (see textWrap:blocksBeginWith:other)")
                     if $is_t_switch_active;
-                $blocksBeginWithEachPart = qr/$yesNo/;
+                $blocksBeginWithEachPart = qr/$yesNo/n;
             }
             $blocksBeginWith .= ( $blocksBeginWith eq "" ? q() : "|" ) . $blocksBeginWithEachPart;
         }
@@ -183,7 +183,7 @@ sub text_wrap {
             if ( $blocksEndBeforeEachPart eq "other" ) {
                 $logger->trace("textWrap Blocks ENDS with other $yesNo (reg exp) (see textWrap:blocksEndBefore:other)")
                     if $is_t_switch_active;
-                $blocksEndBeforeEachPart = qr/\R?$yesNo/;
+                $blocksEndBeforeEachPart = qr/\R?$yesNo/n;
             }
             elsif ( $blocksEndBeforeEachPart eq "commentOnOwnLine" ) {
                 $logger->trace(
@@ -384,7 +384,8 @@ sub text_wrap {
                             $firstLineColumns = $columns - length($subsequentSpace);
 
                             $thingToMeasure =~ s/^\h*//;
-                            for ( my $i = 0; $i < &get_column_width($thingToMeasure); $i++ ) {
+                            my $widthOfThingToMeasure = &get_column_width($thingToMeasure);
+                            for ( my $i = 0; $i < $widthOfThingToMeasure; $i++ ) {
                                 $subsequentSpace =~ s/ //;
                             }
                             $subsequentSpace .= ${ $previouslyFoundSetting{textWrapAfter} }{$name};
@@ -416,6 +417,20 @@ sub text_wrap {
                 $textWrapBlockStorageValue = $textWrapBeforeEndWith[0];
             }
 
+            # a line break at the end of the block, followed by a comment on its own line,
+            # separates the last word from the text after that comment; it is kept as a space
+            # below, as the trailing comments appended to the block would otherwise remove it
+            my $textFollowing
+                = scalar @textWrapBeforeEndWith > 1
+                ? $textWrapBeforeEndWith[1]
+                : $textWrapBlockStorage[ $textWrapBlockCount + 1 ];
+            my $lineBreakBeforeCommentOnOwnLine = (
+                        defined $textFollowing
+                    and $textFollowing =~ m/\A\h*\R?\h*$trailingCommentRegExp/
+                    and ( $textWrapBlockStorageValue =~ m/\R\h*\z/ or $textFollowing =~ m/\A\h*\R/ )
+                    and $textWrapBlockStorageValue !~ m/$trailingCommentRegExp\h*\R?\h*\z/
+            );
+
             $logger->trace("TEXTWRAP BLOCK: $textWrapBlockStorageValue") if $is_tt_switch_active;
 
             # initiate the trailing comments storage
@@ -437,9 +452,10 @@ sub text_wrap {
             #   do *NOT* have a leading space
             #   do have a trailing line break
             #
-            # then we *remove* the trailing line break
+            # then we *remove* the trailing line break, and the
+            # leading space of the next line (present when text wrap is 'after')
             while ( $textWrapBlockStorageValue =~ m|\H$trailingCommentRegExp\h*\R|s ) {
-                $textWrapBlockStorageValue =~ s|(\H)($trailingCommentRegExp)\h*\R|$1$2|s;
+                $textWrapBlockStorageValue =~ s|(\H)($trailingCommentRegExp)\h*\R\h*|$1$2|s;
             }
 
             # now we put all of the trailing comments together
@@ -583,6 +599,10 @@ sub text_wrap {
                 # remove the very first leading space, which is already handled by blocks follow
                 $textWrapBlockStorageValue =~ s/^\h*//s unless ${$self}{modifyLineBreaksYamlName} eq 'sentence';
             }
+
+            # keep the line break as a space if trailing comments will take its place
+            $textWrapBlockStorageValue =~ s/(\H)(\R?)\z/$1 $2/s
+                if ( $lineBreakBeforeCommentOnOwnLine and $trailingComments ne '' );
 
             #
             # optionally wrap comments

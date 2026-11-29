@@ -22,14 +22,14 @@ use PerlIO::encoding;
 #use open ':std', ':encoding(UTF-8)';
 use File::Basename;    # to get the filename and directory path
 use Exporter                     qw/import/;
-use Encode                       qw/decode/;
+use Encode                       qw/decode FB_CROAK/;
 use LatexIndent::GetYamlSettings qw/%mainSetting/;
 use LatexIndent::Switches        qw/%switch $is_check_switch_active/;
 use LatexIndent::LogFile         qw/$logger/;
 our @EXPORT_OK = qw/file_extension_check/;
 
 use LatexIndent::UTF8CmdLineArgsFileOperation
-    qw/copy_with_encode exist_with_encode open_with_encode  zero_with_encode read_yaml_with_encode/;
+    qw/copy_with_encode exist_with_encode open_with_encode  zero_with_encode read_yaml_with_encode text_mode_line_breaks/;
 use utf8;
 
 sub file_extension_check {
@@ -133,7 +133,7 @@ sub file_extension_check {
         }
 
         # the -o file name might begin with a + symbol
-        if ( $switch{outputToFile} =~ m/^\+(.*)/ and $1 ne "+" ) {
+        if ( ${$self}{outputToFile} =~ m/^\+(.*)/ and $1 ne "+" ) {
             $logger->info("-o switch called with + symbol at the beginning: ${$self}{outputToFile}");
             ${$self}{outputToFile} = ${$self}{baseName} . $1;
             $logger->info("output file is now: ${$self}{outputToFile}");
@@ -143,13 +143,20 @@ sub file_extension_check {
         $strippedFileExtension =~ s/\.//;
         $strippedFileExtension = "tex" if ( $strippedFileExtension eq "" );
 
-        # grab the name, directory, and extension of the output file
-        my ( $name, $dir, $ext ) = fileparse( ${$self}{outputToFile}, $strippedFileExtension );
+        # grab the extension of the output file, if any, from the -o value itself, as
+        # with -o=+... the name of the file to be operated upon may contain a dot
+        my $ext = ( fileparse( $switch{outputToFile}, qr/\..[^.]*$/ ) )[2];
+
+        # grab the name and directory of the output file
+        my ( $name, $dir ) = fileparse( ${$self}{outputToFile}, quotemeta($ext) );
+
+        # fileparse gives ./ when there is no directory; keep only a directory that was given
+        $dir = q() unless ( ${$self}{outputToFile} =~ m/^\Q$dir\E/ );
 
         # if there is no extension, then add the extension from the file to be operated upon
         if ( !$ext ) {
             $logger->info( "-o switch called with file name without extension: " . $switch{outputToFile} );
-            ${$self}{outputToFile} = $name . ( $name =~ m/\.\z/ ? q() : "." ) . $strippedFileExtension;
+            ${$self}{outputToFile} = $dir . $name . ( $name =~ m/\.\z/ ? q() : "." ) . $strippedFileExtension;
 
             $logger->info(
                 "Updated to ${$self}{outputToFile} as the file extension of the input file is $strippedFileExtension");
@@ -162,13 +169,15 @@ sub file_extension_check {
             $logger->info("-o switch called with file name ending with ++: ${$self}{outputToFile}");
             $name =~ s/\+\+$//;
             $name = ${$self}{baseName} if ( $name eq "" );
+            $name = $dir . $name;
+            $ext  = "." . $strippedFileExtension if ( !$ext );
             my $outputFileCounter = 0;
-            my $fileName          = $name . $outputFileCounter . "." . $strippedFileExtension;
+            my $fileName          = $name . $outputFileCounter . $ext;
             $logger->info("will search for existence and increment counter, starting with $fileName");
             while ( exist_with_encode($fileName) ) {
                 $logger->info("$fileName exists, incrementing counter");
                 $outputFileCounter++;
-                $fileName = $name . $outputFileCounter . "." . $strippedFileExtension;
+                $fileName = $name . $outputFileCounter . $ext;
             }
             $logger->info("$fileName does not exist, and will be the output file");
             ${$self}{outputToFile} = $fileName;
@@ -176,10 +185,15 @@ sub file_extension_check {
     }
 
     # read the file into the Document body
+    #
+    # read in binary mode; in text mode (Windows), convert CRLF line breaks to LF
+    # below, as text mode would, and note whether the input had CRLF line breaks,
+    # so that output_indented_text can write the same line breaks
+    my $textMode = text_mode_line_breaks();
     my @lines;
     if ( $fileName ne "-" ) {
         my $openFilePossible = 1;
-        my $MAINFILE         = open_with_encode( '<:encoding(UTF-8)', $fileName ) or ( $openFilePossible = 0 );
+        my $MAINFILE         = open_with_encode( '<:raw:encoding(UTF-8)', $fileName ) or ( $openFilePossible = 0 );
         if ( $openFilePossible == 0 ) {
             if ( defined ${$self}{multipleFiles} ) {
                 $logger->warn("*$fileName exists, but could not open it");
@@ -197,7 +211,15 @@ sub file_extension_check {
         close($MAINFILE);
     }
     else {
+        binmode( STDIN, ':raw:encoding(UTF-8)' ) if $textMode;
         push( @lines, $_ ) while (<STDIN>);
+    }
+
+    if ($textMode) {
+        ${$self}{crlfLineBreaks} = 0;
+        foreach (@lines) {
+            ${$self}{crlfLineBreaks} = 1 if s/\r\n\z/\n/;
+        }
     }
 
     # -n, --lines mode active
@@ -217,8 +239,10 @@ sub file_extension_check {
     #
     #   $switch{overwriteIfDifferent}
     #
+    # this is the file as read, as the body may contain --lines placeholders
+    #
     if ( $is_check_switch_active or $switch{overwriteIfDifferent} ) {
-        ${$self}{originalBody} = ${$self}{body};
+        ${$self}{originalBody} = join( "", @lines );
     }
 
     return 0;

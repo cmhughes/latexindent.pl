@@ -41,6 +41,10 @@ do
     latexindent.pl -s  -m verbatim-commands1 -l=verb-end$i -o=+-end-mod$i
     latexindent.pl -s  -m verbatim-commands4 -l=verb-end$i -o=+-end-mod$i
     latexindent.pl -s  -m verbatim-commands5 -l=verb-end$i -o=+-end-mod$i
+    # verbatim commands within comments
+    latexindent.pl -s  -m verbatim-commands-comment -l=verb-end$i -o=+-end-mod$i
+    # verbatim commands within verbatim environments and specials
+    latexindent.pl -s  -m verbatim-commands-verbatim -l=verb-special,verb-end$i -o=+-end-mod$i
     set +x
 done
 keepappendinglogfile
@@ -91,6 +95,11 @@ latexindent.pl -s -m -t -l issue-602.yaml issue-602.tex -o=+-mod1
 egrep -i --color=auto 'found:' indent.log > issue-602.txt
 
 latexindent.pl -s -l issue-658.yaml issue-658.tex -o=+-mod1
+
+# \verb* is a verbatim command too
+latexindent.pl -s -m verbatim-commands-star -y="modifyLineBreaks:textWrapOptions:columns:20" -o=+-mod1
+# the * in a verbatimCommands name is a literal *, so verb* does not match \vert
+latexindent.pl -s -m verbatim-commands-star-name -l=verbatim-commands-star-name -y="modifyLineBreaks:textWrapOptions:columns:80" -o=+-mod1
 
 verbatimTest=0
 set +x 

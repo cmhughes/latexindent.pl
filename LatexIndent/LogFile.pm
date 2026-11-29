@@ -143,8 +143,9 @@ ENDQUOTE
 
     my $cruftDirectoryCreation = 0;
 
-    # if cruft directory does not exist, create it
-    if ( !( isdir_with_encode( ${$self}{cruftDirectory} ) ) ) {
+    # if cruft directory (-c) does not exist, create it; the directory of the
+    # file is not created, as the file cannot exist if its directory does not
+    if ( $switch{cruftDirectory} and !( isdir_with_encode( ${$self}{cruftDirectory} ) ) ) {
         eval { mkdir_with_encode( ${$self}{cruftDirectory} ) };
         if ($@) {
             $logger->fatal( "*Could not create cruft directory " . ${$self}{cruftDirectory} );
@@ -249,6 +250,14 @@ ENDQUOTE
         $switch{overwriteIfDifferent} = 0;
     }
 
+    # -w and -wd need a file to overwrite, so they can not be used with STDIN
+    if ( ( $switch{overwrite} or $switch{overwriteIfDifferent} ) and grep { $_ eq "-" } @fileNames ) {
+        $logger->fatal("*-w and -wd can not be used with STDIN input, as there is no file to overwrite");
+        $logger->fatal("Exiting, no indentation done.");
+        $self->output_logfile();
+        exit(5);
+    }
+
     # multiple files with the -o switch needs care
     #
     # example
@@ -264,6 +273,14 @@ ENDQUOTE
         $logger->warn("*-o switch specified as single file, but multiple files given as input");
         $logger->warn("ignoring your specification -o $switch{outputToFile}");
         $logger->warn("perhaps you might specify it using, for example, -o=++ or -o=+myoutput");
+        $switch{outputToFile} = 0;
+    }
+
+    # -o=+ and -o=++ build the output file name from the input file name,
+    # which STDIN input does not have (the + symbols are removed for STDIN)
+    if ( $switch{outputToFile} and $switch{outputToFile} =~ m/^\++$/ and grep { $_ eq "-" } @fileNames ) {
+        $logger->warn("*-o=$switch{outputToFile} needs the name of an input file, but the input is STDIN");
+        $logger->warn("ignoring your specification -o=$switch{outputToFile}");
         $switch{outputToFile} = 0;
     }
 
