@@ -3,6 +3,7 @@ name: build latexindent executables and documentation and upload to release page
 #
 #  1. build latexindent.pdf 
 #  2. build latexindent.exe using PAR::Packer on Windows Perl
+#     (x86_64 and arm64)
 #  3. build latexindent-linux using PAR::Packer on Ubuntu
 #  4. build latexindent-macos using PAR::Packer on macOS
 #  5. create release 
@@ -114,6 +115,88 @@ jobs:
         uses: actions/upload-artifact@master
         with:
           name: latexindent.exe
+          path: target/release
+  #-------------------------------------------------------------------------
+  #
+  # 2.1. Windows arm64 latexindent.exe
+  #
+  # shogo82148/actions-setup-perl and Strawberry Perl have no Windows arm64
+  # builds, so this uses the native arm64 Perl from MSYS2 (CLANGARM64).
+  #
+  build-windows-arm64-exe:
+    name: 'create Windows arm64 executable latexindent.exe using MSYS2 Perl on Windows arm64'
+    runs-on: 'windows-11-arm'
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      #
+      # checkout github.com/cmhughes/latexindent.pl
+      # https://github.com/actions/checkout
+      #
+      - name: load the "base actions/checkout" so as to access latexindent.pl
+        uses: actions/checkout@v7
+      #
+      # https://github.com/msys2/setup-msys2
+      #
+      - name: install Perl
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          update: true
+          install: >-
+            mingw-w64-clang-aarch64-make
+            mingw-w64-clang-aarch64-cc
+            mingw-w64-clang-aarch64-perl
+      - name: install Perl modules using cpan
+        run: |
+          export PERL_MM_USE_DEFAULT=1
+          cpan -T App::cpanminus
+          cpanm -f PAR::Packer
+          cpanm YAML::Tiny
+          cpanm File::HomeDir
+          cpanm Unicode::GCString
+          # Win32::Unicode 0.38 passes a WCHAR buffer to newSVpvn, which clang rejects by default
+          CCC_OVERRIDE_OPTIONS='+-Wno-error=incompatible-pointer-types' cpanm --force Win32::Unicode::File
+      - name: preparations for PAR packer
+        run: |
+          sed -i'.bak' -r 's,eval\s\"use\sUnicode::GCString\"\sif\s\$switches\{GCString\},use Unicode::GCString,' latexindent.pl
+      #
+      # https://metacpan.org/pod/pp
+      #
+      - name: create latexindent.exe using PAR Packer
+        run: |
+          export PAR_VERBATIM=1
+          perl -S pp -M Win32::Unicode --addfile="defaultSettings.yaml;lib/LatexIndent/defaultSettings.yaml" --cachedeps=scancache --output latexindent.exe latexindent.pl
+      - name: move latexindent.exe to release directory
+        run: |
+          mkdir -p target/release
+          mv latexindent.exe target/release
+      - name: tiny test of latexindent.exe from release directory
+        shell: pwsh
+        run: |
+          cd target/release
+          ./latexindent.exe --help
+          ./latexindent.exe ../../test-cases/environments/environments-simple-nested.tex
+      - name: test latexindent.exe with a non-ANSI file name
+        shell: pwsh
+        run: |
+          # α is outside the runner's ANSI code page, so this only works if the
+          # command line is read as UTF-16
+          $exe = (Resolve-Path target/release/latexindent.exe).Path
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/unicode-test"
+          Copy-Item test-cases/environments/environments-simple-nested.tex "$dir/nested-α.tex"
+          Set-Location $dir
+          & $exe -s -o=+-out nested-α.tex
+          if (-not (Test-Path nested-α-out.tex)) { throw "latexindent.exe did not write nested-α-out.tex" }
+          Get-Content nested-α-out.tex
+      #
+      # https://stackoverflow.com/questions/57498605/github-actions-share-workspace-artifacts-between-jobs
+      #
+      - name: upload latexindent-windows-arm64.exe as artifact for zipping
+        uses: actions/upload-artifact@master
+        with:
+          name: latexindent-windows-arm64.exe
           path: target/release
   #-------------------------------------------------------------------------
   #
@@ -286,7 +369,7 @@ jobs:
   #
   zip-files:
     name: 'create latexindent.zip'
-    needs: [build-latexindent-doc-pdf, build-windows-exe, build-linux-executable, build-linux-arm64-executable, build-macos-executable]
+    needs: [build-latexindent-doc-pdf, build-windows-exe, build-windows-arm64-exe, build-linux-executable, build-linux-arm64-executable, build-macos-executable]
     runs-on: ubuntu-latest
     steps:
       - name: Loading the "base actions/checkout" so as to access the repository latexindent.pl
@@ -301,6 +384,7 @@ jobs:
           cp helper-scripts/latexindent-module-installer.pl latexindent/
           mkdir latexindent/bin/
           mkdir latexindent/bin/windows
+          mkdir latexindent/bin/windows-arm64
           mkdir latexindent/bin/linux
           mkdir latexindent/bin/linux-arm64
           mkdir latexindent/bin/macos
@@ -331,6 +415,11 @@ jobs:
         with:
           name: latexindent.exe
           path: latexindent/bin/windows
+      - name: download Windows arm64 executable latexindent.exe
+        uses: actions/download-artifact@master
+        with:
+          name: latexindent-windows-arm64.exe
+          path: latexindent/bin/windows-arm64
       - name: download Linux executable latexindent 
         uses: actions/download-artifact@master
         with:
@@ -392,6 +481,14 @@ jobs:
         with:
           name: latexindent.exe
           path: for-release
+      - name: download Windows arm64 executable latexindent.exe
+        uses: actions/download-artifact@master
+        with:
+          name: latexindent-windows-arm64.exe
+          path: for-release/windows-arm64
+      - name: rename Windows arm64 executable
+        run: |
+          mv for-release/windows-arm64/latexindent.exe for-release/latexindent-windows-arm64.exe
       - name: download Linux executable latexindent 
         uses: actions/download-artifact@master
         with:
@@ -428,6 +525,7 @@ jobs:
           files: |
             for-release/latexindent.zip
             for-release/latexindent.exe
+            for-release/latexindent-windows-arm64.exe
             for-release/latexindent-linux
             for-release/latexindent-linux-arm64
             for-release/latexindent-macos
