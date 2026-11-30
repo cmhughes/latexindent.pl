@@ -74,7 +74,7 @@ GetOptions(
 
 $logger = LatexIndent::Logger->new();
 our $consoleoutcp;
-if ( $FindBin::Script eq 'latexindent.exe' ) {
+if ( $FindBin::Script =~ /\.exe$/ ) {
     require Win32;
     import Win32;
 
@@ -145,7 +145,7 @@ my $document = bless(
 );
 $document->latexindent( \@ARGV );
 
-if ( $FindBin::Script eq 'latexindent.exe' ) {
+if ( $FindBin::Script =~ /\.exe$/ ) {
     Win32::SetConsoleOutputCP($consoleoutcp);
     if ( $switches{screenlog} ) {
         print
