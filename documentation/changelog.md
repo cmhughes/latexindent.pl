@@ -1,9 +1,9 @@
-<!-- announcement: alignAtAmpersand bug fix -->
+<!-- announcement: efficiency upgrades, and arm64 executable release -->
 
 # changelog.md
 
 ## V4.0.4, XXXX, YYYY
-Efficiency upgrades, thanks to @diracdeltafunk, full details at: 
+* Efficiency upgrades, thanks to @diracdeltafunk full details at: 
 [pull 664](https://github.com/cmhughes/latexindent.pl/pull/664), 
 [pull 665](https://github.com/cmhughes/latexindent.pl/pull/665), 
 [pull 666](https://github.com/cmhughes/latexindent.pl/pull/666), 
@@ -14,7 +14,44 @@ Efficiency upgrades, thanks to @diracdeltafunk, full details at:
 [pull 671](https://github.com/cmhughes/latexindent.pl/pull/671), 
 [pull 672](https://github.com/cmhughes/latexindent.pl/pull/672), 
 [pull 673](https://github.com/cmhughes/latexindent.pl/pull/673), 
-[pull 674](https://github.com/cmhughes/latexindent.pl/pull/674) 
+[pull 674](https://github.com/cmhughes/latexindent.pl/pull/674), 
+[pull 675](https://github.com/cmhughes/latexindent.pl/pull/675), 
+[pull 677](https://github.com/cmhughes/latexindent.pl/pull/677), 
+[pull 678](https://github.com/cmhughes/latexindent.pl/pull/678), 
+[pull 679](https://github.com/cmhughes/latexindent.pl/pull/679), 
+[pull 680](https://github.com/cmhughes/latexindent.pl/pull/680), 
+[pull 681](https://github.com/cmhughes/latexindent.pl/pull/681), 
+[pull 682](https://github.com/cmhughes/latexindent.pl/pull/682), 
+[pull 683](https://github.com/cmhughes/latexindent.pl/pull/683), 
+[pull 684](https://github.com/cmhughes/latexindent.pl/pull/684), 
+[pull 685](https://github.com/cmhughes/latexindent.pl/pull/685), 
+[pull 686](https://github.com/cmhughes/latexindent.pl/pull/686), 
+[pull 687](https://github.com/cmhughes/latexindent.pl/pull/687), 
+[pull 688](https://github.com/cmhughes/latexindent.pl/pull/688), 
+[pull 689](https://github.com/cmhughes/latexindent.pl/pull/689), 
+[pull 690](https://github.com/cmhughes/latexindent.pl/pull/690), 
+[pull 691](https://github.com/cmhughes/latexindent.pl/pull/691), 
+[pull 692](https://github.com/cmhughes/latexindent.pl/pull/692), 
+[pull 693](https://github.com/cmhughes/latexindent.pl/pull/693), 
+[pull 694](https://github.com/cmhughes/latexindent.pl/pull/694), 
+[pull 695](https://github.com/cmhughes/latexindent.pl/pull/695), 
+[pull 696](https://github.com/cmhughes/latexindent.pl/pull/696), 
+[pull 697](https://github.com/cmhughes/latexindent.pl/pull/697), 
+[pull 698](https://github.com/cmhughes/latexindent.pl/pull/698), 
+[pull 699](https://github.com/cmhughes/latexindent.pl/pull/699), 
+[pull 700](https://github.com/cmhughes/latexindent.pl/pull/700), 
+[pull 701](https://github.com/cmhughes/latexindent.pl/pull/701), 
+[pull 702](https://github.com/cmhughes/latexindent.pl/pull/702), 
+[pull 703](https://github.com/cmhughes/latexindent.pl/pull/703), 
+[pull 704](https://github.com/cmhughes/latexindent.pl/pull/704), 
+[pull 705](https://github.com/cmhughes/latexindent.pl/pull/705), 
+[pull 706](https://github.com/cmhughes/latexindent.pl/pull/706), 
+[pull 707](https://github.com/cmhughes/latexindent.pl/pull/707), 
+[pull 708](https://github.com/cmhughes/latexindent.pl/pull/708), 
+[pull 709](https://github.com/cmhughes/latexindent.pl/pull/709), 
+[pull 710](https://github.com/cmhughes/latexindent.pl/pull/710).
+* Windows arm64 exectutable on release, thanks to @TrapsterDK details at [pull 713](https://github.com/cmhughes/latexindent.pl/pull/713)
+
 
 ## V4.0.3, October 4, 2026
 alignAtAmpersand bug fix, see [issue-660](https://github.com/cmhughes/latexindent.pl/issues/660), thanks to @eduenez
