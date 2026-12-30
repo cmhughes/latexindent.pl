@@ -157,6 +157,19 @@ sub mkdir_with_encode {
 #https://stackoverflow.com/a/63868721
 #https://stackoverflow.com/a/44489228
 sub commandlineargs_with_encode {
+
+    # Win32::API does not build on Windows arm64, so the arm64 latexindent.exe
+    # gets the UTF-16 command line from Win32::Unicode instead, which wraps the
+    # same GetCommandLineW and CommandLineToArgvW calls.
+    if ( $FindBin::Script =~ /\.exe$/ and !eval { require Win32::API; 1 } ) {
+        require Win32::Unicode::XS;
+        my @args = map { decode( 'UTF-16le', $_ ) } @{ Win32::Unicode::Native::parse_argv() };
+        our @new_args = @args;
+        shift @args;    # the executable itself
+        @ARGV = @args;
+        return;
+    }
+
     if ( $FindBin::Script =~ /\.exe$/ ) {
         require Win32::API;
         import Win32::API qw( ReadMemory );

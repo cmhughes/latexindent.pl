@@ -187,7 +187,7 @@ ENDQUOTE
     else {
         $logger->info("Reading input from STDIN");
         if ( -t STDIN ) {
-            my $buttonText = ( $FindBin::Script eq 'latexindent.exe' ) ? 'CTRL+Z followed by ENTER' : 'CTRL+D';
+            my $buttonText = ( $FindBin::Script =~ /\.exe$/ ) ? 'CTRL+Z followed by ENTER' : 'CTRL+D';
             print STDERR "Please enter text to be indented: (press $buttonText when finished)\n";
         }
     }
@@ -289,7 +289,7 @@ ENDQUOTE
     $logger->info("cruft directory creation: ${$self}{cruftDirectory}") if $cruftDirectoryCreation;
 
     # output location of modules
-    if ( $FindBin::Script eq 'latexindent.pl' or ( $FindBin::Script eq 'latexindent.exe' and $switch{trace} ) ) {
+    if ( $FindBin::Script eq 'latexindent.pl' or ( $FindBin::Script =~ /\.exe$/ and $switch{trace} ) ) {
         my @listOfModules
             = ( 'FindBin', 'YAML::Tiny', 'File::Copy', 'File::Basename', 'Getopt::Long', 'File::HomeDir' );
         push( @listOfModules, 'Unicode::GCString' ) if $switch{GCString};
