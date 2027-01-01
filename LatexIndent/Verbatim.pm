@@ -336,13 +336,17 @@ sub find_verbatim_commands {
                             \]          # [optional arguments]
                             \h*
                         )?              # opt arg into $3
-                        (
-                            .
-                        )               # delimiter into $4
-                        (
-                            .*?
-                        )               # body into $5
-                        \4
+                        (?|
+                            (?(?{ $1 =~ m!^\\lstinline\h*\z! })|(?!))   # \lstinline{...} only
+                            (\{)                                        # opening brace into $4
+                            ([^}\v]*)                                   # body into $5
+                            (\})                                        # first closing brace into $6
+                            (?:(?<!\\\})|(?![^{}\v]*\}))                # leave \} alone if the next brace is }
+                            |
+                            (.)                                         # delimiter into $4
+                            (.*?)                                       # body into $5
+                            (\4)                                        # delimiter into $6
+                        )
                         (\h*)?          # possibly followed by horizontal space
                         (\R)?           # possibly followed by a line break 
                     /mx;
@@ -353,12 +357,12 @@ sub find_verbatim_commands {
             my $verbatimCommand = LatexIndent::Verbatim->new(
                 begin                    => $1 . ( $3 ? $3 : q() ) . $4,
                 body                     => $5,
-                end                      => $4,
+                end                      => $6,
                 name                     => $2,
                 type                     => "command",
                 modifyLineBreaksYamlName => "verbatim",
-                linebreaksAtEnd          => { end => $7 ? $7 : q(), },
-                horizontalTrailingSpace  => $6 ? $6 : q(),
+                linebreaksAtEnd          => { end => $8 ? $8 : q(), },
+                horizontalTrailingSpace  => $7 ? $7 : q(),
                 aliases                  => {
 
                     # begin statements
